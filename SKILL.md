@@ -27,6 +27,24 @@ agent_created: true
 
 cookie 故意**不放在 skill 目录里**，这样 skill 可以整体打包分发而不泄露账号。
 
+### 取 cookie 最快的办法（免 F12 手抄）
+
+```powershell
+& $py chrome_cookie.py --domain weibo --write    # 微博：读 SUB/SUBP 并写入配置
+& $py chrome_cookie.py --domain quark --write    # 夸克：读整串并写入配置
+& $py chrome_cookie.py                           # 只想看看有哪些站点
+```
+
+它从**正在运行的 Chrome** 调试接口读明文 cookie，HttpOnly 的 `SUB` 也能拿到，
+写完会自动跑一次 `weibo.py check` 验证。
+
+一次性前提：日常 Chrome 里打开 `chrome://inspect/#remote-debugging`，
+勾上「Allow remote debugging for this browser instance」，页面显示
+`Server running at: 127.0.0.1:9222` 即可。之后一直有效（Chrome 重启后若失效就再勾一次）。
+
+> 注意：这个勾开着的时候，本机任何程序都能驱动该浏览器，等于把浏览器交出去了。
+> 不取 cookie 时建议去掉。
+
 **先切换目录并跑环境自检**，不要跳过：
 
 ```powershell
@@ -95,6 +113,17 @@ cookie 从哪来、**cookie 是否真能列目录**（很多人以为 cookie 还
 
 实测：某综艺第 5 期下 12:00 播出，20:25 起搬运号陆续发帖，
 `search "现在就出发 第5期下" --quark` 一次拿到 7 条带夸克链的帖子。
+
+**cookie 失效时**（所有关键词都 0 命中，连「转发」也没有）：别手改 json，用
+
+```powershell
+& $py set_weibo_cookie.py --from-clipboard   # 复制好 SUB/SUBP 后一条命令写完并验证
+& $py set_weibo_cookie.py --test             # 只验证现有配置
+```
+
+它会把整串 Cookie 头里的 SUB/SUBP 抠出来（多余键丢弃），写进
+`~/.workbuddy/media-fetch.json` 的 `weibo_cookie`（旧文件备份为 `.bak`），
+再用「转发」做对照组：对照组有结果而关键词没有 → 是搜索词问题不是 cookie 问题。
 
 关键机制：搜索结果里 `text` 中的 `t.cn` 是**广告占位**，直接 curl 会跳到广告页；
 真链接在 `statuses/show` 的 `url_struct[].long_url`，`weibo.py` 已自动做这层二次请求。
@@ -357,9 +386,17 @@ curl -s --noproxy '*' "https://box.jiugeku.com/sitemap.xml" -o /tmp/sm.xml
 - **中午播出的综艺，4K 要等 15:00–16:30**。这之前只有 906M–1.8G 的压缩版。
 - **标题写的规格不作数**。有帖写「4K高码」而分享里只有 1.8G 1080p，只看
   `probe_share.py` 的实际体积。
+- **钓鱼分享**：`probe_share.py` 里出现「资源已过期 / 加资源群 / 加好友」立刻放弃。
+  标题、期数、规格都写得很真，只有打开分享才看得出来。
 - **微博只管 weibo.com 的 cookie**。`m.weibo.cn` 不认同一份凭据（`api/config` 返回
   `login:false`），别在 m 站上浪费请求；搜索走 `/ajax/statuses/search`。
+- **「0 命中」不等于没资源**。先确认 cookie 活着：跑 `set_weibo_cookie.py --test`，
+  它用「转发」做对照组——对照组也 0 条就是 cookie 死了，别再去换关键词。
 - **搜索结果的 `t.cn` 是广告占位**，真链接要再查 `statuses/show` 的 `url_struct[].long_url`。
+- **别想着直接读 Chrome 的 Cookie 数据库**：文件被独占锁打不开，而且 Chrome 127+ 用
+  App-Bound 加密（v20 前缀），普通权限解不出明文。要走 Chrome 的调试接口（`chrome_cookie.py`）。
+- **Chrome 144+ 的调试服务不提供 `/json` 端点**：请求 `http://127.0.0.1:9222/json/version`
+  返回 404，看着像没开，其实是新版只挂 WebSocket。正确入口是 `DevToolsActivePort` 文件的两行。
 - **`file/move` 的参数是 `filelist`，不是 `file_ids`**，且与 `current_dir_fid` 互斥。
 - **所有夸克请求必须带 `pr=ucpro&fr=pc&uc_param_str=`**，少一个写接口就 401。
 - **写接口走 `drive.quark.cn`，读接口走 `drive-h.quark.cn`**。
@@ -376,6 +413,8 @@ curl -s --noproxy '*' "https://box.jiugeku.com/sitemap.xml" -o /tmp/sm.xml
 |:--|:--|
 | `get.py <链接> [--name] [--pick] [--dir] [--dry]` | **主入口**：转存 + 自动归档 + 记账 |
 | `weibo.py search/user/show/check` | 微博搜帖、看搬运号更新、挖帖子里的真实网盘直链 |
+| `chrome_cookie.py [--domain weibo] [--write] [--profile]` | **从正在运行的 Chrome 读 cookie**（含 HttpOnly），写完自动验证；免 F12 手抄 |
+| `set_weibo_cookie.py ["<cookie>"] [--from-clipboard] [--test] [--dry-run]` | 写入/更新微博 cookie 并当场验证（含「转发」对照组，区分 cookie 失效与关键词无结果） |
 | `probe_share.py <id>` | 只读：列分享里有什么、多大 |
 | `quark_save.py <id> <关键词> <目录> [--path <目录名子串>]` | 只要分享里某几个文件（`--all` 全要；`--path` 在多版本并列时按目录挑） |
 | `quark_dir.py ls/mkdir/move/rename/rm` | 网盘目录操作（`rm` 删目录或单个文件，必须 `--yes`；`rename` 统一命名） |

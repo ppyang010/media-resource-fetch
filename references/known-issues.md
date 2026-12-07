@@ -229,3 +229,89 @@ curl -s --noproxy '*' -o /dev/null -w "%{redirect_url}" \
 2026-11-21 实测：某帖标题写「第7期**4K高码**」，`probe_share.py` 一看分享里
 只有 1.8G 的 1080p。**标题不作数，只认 `probe_share.py` 输出里的实际体积**。
 
+### 坑 17：钓鱼分享（内容换成「加群获取」）
+
+2026-12-07 实测，九歌上有两个后会友期的条目：
+
+| 条目 | 标题 | 实际情况 |
+|:--|:--|:--|
+| `34762` | `后会友期/再见朋友（2026）【4K高码/1080p】【更11.20期】` | 分享 `16bfdfb846a6` 里只有三个文件 |
+| `32266` | `《后会友期》(2026) 更新20261107期【速存！易和谐】` | 分享 `929692cd9c83` 同样的三个文件 |
+
+三个文件是：
+
+```
+资源已过期_加资源群_获取/
+  ├── 特别注明.pdf
+  ├── 资源已过期_点开图片_加好友_获取.jpg
+  └── 资源已过期_加资源群_获取.txt
+```
+
+标题、期数、规格都写得像真的，**只有打开分享才能看出来**。
+
+识别方法：`probe_share.py` 输出里出现「资源已过期」「加资源群」「加好友」
+任一字样，立刻放弃这个条目，别浪费下一步。这类条目通常是博主把旧分享
+换成了引流内容，标题没改。
+
+---
+
+## 七、从浏览器取 cookie（2026-12-07 实测）
+
+微博的 `SUB` 是 HttpOnly，F12 手抄既慢又容易抄断。以下三条是走通过程中
+踩到的坑，结论是：**只能问运行中的浏览器要**。
+
+### 坑 18：本地 Cookie 数据库读不出来
+
+想绕开浏览器直接解 SQLite 的思路会死在两处：
+
+| 障碍 | 实测现象 |
+|:--|:--|
+| 文件被独占锁 | Chrome 在跑时，`[System.IO.File]::Open(..., FileShare.ReadWrite)` 报 `being used by another process`；`sqlite3` 的 `?immutable=1` 也是 `unable to open database file` |
+| Chrome 127+ 的 App-Bound 加密 | cookie 值前缀是 `v20`，密钥绑在 Chrome 的 elevation service 上，普通权限的 DPAPI 解不出明文 |
+
+所以别浪费时间做 cookie 解密工具。
+
+### 坑 19：Chrome 136+ 不允许给默认 profile 开调试端口
+
+`chrome --remote-debugging-port=9222` 如果 `--user-data-dir` 还是默认路径，端口会被忽略。
+所以"先带端口启动日常 Chrome"这条路走不通。
+
+Chrome 144+ 给了官方出口：**`chrome://inspect/#remote-debugging` 里勾选
+「Allow remote debugging for this browser instance」**，会为当前实例开服务并写
+`<user data dir>/DevToolsActivePort`。不用重启、登录态原样保留。
+
+### 坑 20：新版调试服务没有 `/json` HTTP 端点
+
+勾选之后 `DevToolsActivePort` 文件出现了（59 字节），但：
+
+```
+$ curl http://127.0.0.1:9222/json/version     # 404 Not Found（端口是通的！）
+```
+
+旧版返回 JSON，新版**只挂 WebSocket**。正确做法是读文件两行：
+
+```
+9222
+/devtools/browser/5f21e850-9e1c-4d2b-8823-4bdd5ce0e2b6
+```
+
+拼成 `ws://127.0.0.1:9222/devtools/browser/<uuid>` 连上去，再调 `Storage.getCookies`
+——返回的是**解密后的明文**，一次能拿到 900+ 条（含所有 HttpOnly）。
+
+### 坑 21：chrome-devtools-mcp 的三个参数陷阱
+
+用 MCP 而不是裸 CDP 时（`chrome-devtools` CLI / MCP server）：
+
+| 现象 | 原因 |
+|:--|:--|
+| `get_network_request` 报 `Request not found for selected page` | 只给 `--browserUrl` 时 `isolated` 默认开，每次调用换 context，请求记录不共享。必须加 `--no-isolated` |
+| 用 `--userDataDir` + `--headless` 时页面跳登录页、`document.cookie` 报 `Access is denied` | 无头实例吃不到 profile 的登录态；且 `document.cookie` 本来就读不到 HttpOnly |
+| 按文档猜参数 `--reqid` 对不上列表里的字段 | 列表返回的是 `requestId`，`get_network_request` 的参数才叫 `--reqid` |
+
+它**没有 `get_cookies` 工具**，取 cookie 只能 `list_network_requests` →
+`get_network_request` → 从 `requestHeaders.cookie` 里抠（实测拿到 380 字符的
+Cookie 头，含 `SUB`/`SUBP`）。比裸 CDP 多两步，但能顺带拿到页面交互能力。
+
+> 记住：`--redactNetworkHeaders` 若开启会把敏感头打码，用它取 cookie 会拿到空值。
+
+

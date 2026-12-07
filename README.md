@@ -104,6 +104,7 @@ references/
 scripts/
   get.py                  主入口：转存 + 归档 + 记账
   weibo.py                微博检索，挖帖子里的真实网盘直链
+  chrome_cookie.py        从运行中的 Chrome 读 cookie（含 HttpOnly），免 F12 手抄
   probe_share.py          只读探测分享内容
   quark_save.py           选择性转存
   quark_dir.py            网盘目录 ls/mkdir/move/rename/rm（rm 支持单个文件）

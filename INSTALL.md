@@ -179,6 +179,32 @@ python check_env.py
 配了才能用 `weibo.py` 直接搜帖。实测**当天更新能提前 6~8 小时拿到资源**——
 资源站通常要等几小时，微博搬运号在播出后十几分钟就发。
 
+### 方式 A：让脚本自己去 Chrome 里读（推荐，免手抄）
+
+只要你的 Chrome 是登录状态：
+
+1. Chrome 地址栏输入 `chrome://inspect/#remote-debugging`
+2. 勾上 **「Allow remote debugging for this browser instance」**
+3. 页面显示 `Server running at: 127.0.0.1:9222` 就好了
+
+然后一条命令：
+
+```powershell
+cd scripts
+python chrome_cookie.py --domain weibo --write
+# 已连接 Chrome 调试端口 9222
+# 取到 weibo 的 cookie：SUB, SUBP
+# 已写入 .../media-fetch.json 的 weibo_cookie
+# 验证中… 搜索接口 OK，返回 50 条
+```
+
+它读的是 Chrome 调试接口返回的**明文**值，HttpOnly 的 `SUB` 一样能拿到，
+写完自动验证。夸克同理：`python chrome_cookie.py --domain quark --write`。
+
+> 取完记得把那个勾去掉——端口开着的时候本机任何程序都能驱动你的浏览器。
+
+### 方式 B：F12 手抄（没有 Chrome 或不想开调试时）
+
 1. 浏览器打开 `https://weibo.com` 并**确保已登录**
 2. `F12` → **Application（应用）** → 左侧 **Cookies** → `https://weibo.com`
 3. 在列表里找 **`SUB`** 和 **`SUBP`** 两行，双击 **Value** 单元格复制值
@@ -204,7 +230,7 @@ python weibo.py check
 
 > **必须知道的两件事**
 > 1. `SUB` 是 HttpOnly，浏览器控制台敲 `document.cookie` **取不到**，只能从
->    Application 面板或 Network 请求头拿。
+>    Application 面板、Network 请求头，或方式 A 的调试接口拿。
 > 2. `m.weibo.cn` **不认** weibo.com 的 cookie（`api/config` 返回 `login:false`）。
 >    本 skill 走的是 `weibo.com/ajax/statuses/search`，别拿 m 站的报错当失败。
 

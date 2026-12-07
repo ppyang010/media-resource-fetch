@@ -30,7 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mplib as mp  # noqa: E402
 
 NEEDED = ["get.py", "res.py", "quark_save.py", "quark_dir.py", "probe_share.py",
-          "mplib.py", "sync_library.py", "weibo.py", "watch.py"]
+          "mplib.py", "sync_library.py", "weibo.py", "watch.py", "chrome_cookie.py"]
 
 problems: list[str] = []
 
