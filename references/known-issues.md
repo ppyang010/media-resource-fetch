@@ -222,6 +222,28 @@ curl -s --noproxy '*' -o /dev/null -w "%{redirect_url}" \
    `watch.py pending-add` 记一笔，自动任务下次优先找 4K，转完删旧文件
    （`quark_dir.py rm "<路径>/<旧文件>" --yes` 现在支持删单个文件）
 
+> **2026-12-13 反例**：第 10 期下 12:00 播出，12:43 就有帖带
+> `2026.12.13.第10期下-4K60帧.mp4` 4.86G，不必等 15:00。
+> 所以「先等 4K」不是硬规则——**搜到就探一下体积**，够大就直接收。
+> 判断口径仍是体积和命名，不是时间钟点。
+
+### 坑 17：带提取码的分享
+
+2026-12-13 新遇到：分享 `pan.quark.cn/s/591e389e57c9?pwd=4mZ2` 无码探查报
+`code=41008 需要提取码`。
+
+`quark_save.py` / `probe_share.py` 现已支持：
+
+```bash
+# 链接里带 ?pwd= 会自动识别
+python scripts/quark_save.py "https://pan.quark.cn/s/591e389e57c9?pwd=4mZ2" 2026.12.13 "/00影视-待看/现在就出发 第四季"
+# 也可以显式指定
+python scripts/probe_share.py 591e389e57c9 --pwd 4mZ2
+```
+
+注意 `pwd_id` 只取 `s/` 后面那段，`?pwd=` 必须单独作为 `passcode` 传给
+`share/sharepage/token`，否则分享 id 会被污染成「id?pwd=xxxx」而 404。
+
 两种都可以，但要**明确告诉用户当前是哪种规格**，不要说「已更新」就完事。
 
 ### 识别「标题党」分享

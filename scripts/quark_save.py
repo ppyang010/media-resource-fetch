@@ -29,6 +29,9 @@
   python quark_save.py 0c220e4f0c37 第四期上 "/00影视-待看" --dry
   # 分享里并列 4K/1080p/DV 三套同名文件时，按目录挑：
   python quark_save.py d9fc07968b0c 05.mkv "/00影视-待看/某剧" --path 60帧
+  # 分享带提取码：链接里有 ?pwd= 会自动识别，也可显式给
+  python quark_save.py "https://pan.quark.cn/s/591e389e57c9?pwd=4mZ2" 2026.12.13 "/00影视-待看/现在就出发 第四季"
+  python quark_save.py 591e389e57c9 第10期下 "/00影视-待看/某综艺" --pwd 4mZ2
 """
 
 from __future__ import annotations
@@ -82,20 +85,25 @@ def dir_fid(path: str) -> str:
     return cur
 
 
-def find_files(share_id: str, keyword: str, path_filter: str | None = None) -> tuple[list[dict], str]:
+def find_files(share_id: str, keyword: str, path_filter: str | None = None,
+               passcode: str = "") -> tuple[list[dict], str]:
     """递归找文件名包含 keyword 的文件，返回 (命中列表, stoken)。
 
     path_filter 给定时，只在**目录名含该子串**的分支里匹配。
     用途：同一个分享里常并列 4K/1080p/DV 三套同名文件（都叫 05.mkv），
     只靠文件名分不出要哪个，得按目录挑。
+
+    passcode：带提取码的分享。不给时按无码试，失败会提示需要提取码。
     """
     tok = quark("POST", "share/sharepage/token", {
-        "pwd_id": share_id, "passcode": "",
+        "pwd_id": share_id, "passcode": passcode,
         "support_visit_limit_private_share": True,
     })
     stoken = (tok.get("data") or {}).get("stoken")
     if not stoken:
-        raise SystemExit(f"分享无效：{tok.get('message') or tok.get('code')}")
+        code = tok.get("code")
+        hint = "（可加 --pwd <提取码> 重试）" if code == 41008 else ""
+        raise SystemExit(f"分享无效：{tok.get('message') or code}{hint}")
 
     hits: list[dict] = []
 
@@ -154,7 +162,12 @@ def main(argv: list[str]) -> int:
     dry = "--dry" in argv
     take_all = "--all" in argv
     path_filter = argv[argv.index("--path") + 1] if "--path" in argv else None
+    # 提取码：--pwd 优先，其次从链接里的 ?pwd= 自动取
+    passcode = argv[argv.index("--pwd") + 1] if "--pwd" in argv else ""
+    if not passcode and "pwd=" in raw:
+        passcode = raw.split("pwd=", 1)[1].split("&")[0].strip()
     share_id = raw.rstrip("/").split("/")[-1].replace("s/", "")
+    share_id = share_id.split("?")[0]
 
     mp.init_cookie()
     print(f"分享 {share_id} → 目标 {target}")
@@ -164,7 +177,7 @@ def main(argv: list[str]) -> int:
     target_fid = dir_fid(target)
     print(f"目标目录 fid = {target_fid}")
 
-    hits, stoken = find_files(share_id, keyword, path_filter)
+    hits, stoken = find_files(share_id, keyword, path_filter, passcode)
     for h in hits:
         print(f"  命中 {h['name']:<36} {human(h['size']):<8} {h.get('path','')}")
     if not take_all:

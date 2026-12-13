@@ -96,9 +96,19 @@ def main(argv: list[str]) -> int:
     if len(argv) < 2:
         print(__doc__)
         return 0
+    pwd = ""
+    if "--pwd" in argv:
+        i = argv.index("--pwd")
+        pwd = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
     for arg in argv[1:]:
         sid = arg.rstrip("/").split("/")[-1].replace("s/", "")
-        list_share(sid)
+        code = pwd
+        if "pwd=" in sid:
+            sid, code = sid.split("?", 1)[0], sid.split("pwd=", 1)[1].split("&")[0]
+        else:
+            sid = sid.split("?")[0]
+        list_share(sid, code)
         print()
     return 0
 
