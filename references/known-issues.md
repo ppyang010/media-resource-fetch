@@ -142,6 +142,24 @@ curl -s --noproxy '*' -o /dev/null -w "%{redirect_url}" \
 
 都是第 6 天 token 404。**看到就转，别存链接。**
 
+### 坑 12b：搜不到 ≠ 没有——关键词必须带期数
+
+2026-12-14 实测《哈哈哈哈哈 特别篇》第 2 期下：
+
+| 关键词 | 结果 |
+|:--|:--|
+| `五哈` | 0 条带链 |
+| `哈哈哈哈哈` | 0 条带链 |
+| `五哈 第2期下` | **3 条带链**（15:51 / 14:29 / 19:19） |
+| `哈哈哈哈哈 第2期下` | 2 条带链 |
+
+微博搜索是分词 AND 匹配，裸剧名会淹在讨论帖里，搜不到搬运号。
+**关键词写成「剧名 + 第N期上/下」，命中率完全不同。**
+
+所以 watchlist 的 `keywords` 应该放带 `{N}` 占位的模板，
+而不是只放裸剧名——之前给五哈记的「微博 0 条带链」结论就是这么来的，
+误判了来源可用性，白走了几天九歌/KK。
+
 ---
 
 ## 四、资源来源现状（2026-11 实测）
@@ -251,7 +269,7 @@ python scripts/probe_share.py 591e389e57c9 --pwd 4mZ2
 2026-11-21 实测：某帖标题写「第7期**4K高码**」，`probe_share.py` 一看分享里
 只有 1.8G 的 1080p。**标题不作数，只认 `probe_share.py` 输出里的实际体积**。
 
-### 坑 17：钓鱼分享（内容换成「加群获取」）
+### 坑 18：钓鱼分享（内容换成「加群获取」）
 
 2026-12-07 实测，九歌上有两个后会友期的条目：
 
@@ -282,7 +300,7 @@ python scripts/probe_share.py 591e389e57c9 --pwd 4mZ2
 微博的 `SUB` 是 HttpOnly，F12 手抄既慢又容易抄断。以下三条是走通过程中
 踩到的坑，结论是：**只能问运行中的浏览器要**。
 
-### 坑 18：本地 Cookie 数据库读不出来
+### 坑 19：本地 Cookie 数据库读不出来
 
 想绕开浏览器直接解 SQLite 的思路会死在两处：
 
@@ -293,7 +311,7 @@ python scripts/probe_share.py 591e389e57c9 --pwd 4mZ2
 
 所以别浪费时间做 cookie 解密工具。
 
-### 坑 19：Chrome 136+ 不允许给默认 profile 开调试端口
+### 坑 20：Chrome 136+ 不允许给默认 profile 开调试端口
 
 `chrome --remote-debugging-port=9222` 如果 `--user-data-dir` 还是默认路径，端口会被忽略。
 所以"先带端口启动日常 Chrome"这条路走不通。
@@ -302,7 +320,7 @@ Chrome 144+ 给了官方出口：**`chrome://inspect/#remote-debugging` 里勾�
 「Allow remote debugging for this browser instance」**，会为当前实例开服务并写
 `<user data dir>/DevToolsActivePort`。不用重启、登录态原样保留。
 
-### 坑 20：新版调试服务没有 `/json` HTTP 端点
+### 坑 21：新版调试服务没有 `/json` HTTP 端点
 
 勾选之后 `DevToolsActivePort` 文件出现了（59 字节），但：
 
@@ -320,7 +338,7 @@ $ curl http://127.0.0.1:9222/json/version     # 404 Not Found（端口是通的�
 拼成 `ws://127.0.0.1:9222/devtools/browser/<uuid>` 连上去，再调 `Storage.getCookies`
 ——返回的是**解密后的明文**，一次能拿到 900+ 条（含所有 HttpOnly）。
 
-### 坑 21：chrome-devtools-mcp 的三个参数陷阱
+### 坑 22：chrome-devtools-mcp 的三个参数陷阱
 
 用 MCP 而不是裸 CDP 时（`chrome-devtools` CLI / MCP server）：
 
